@@ -25,12 +25,25 @@ class Settings(BaseSettings):
     auth_mode: Literal["dev", "supabase"] = "dev"
     supabase_url: str = ""
     environment: str = "development"
+    # Second factor for the roles that need it (RGB-58). `false` lets them in with Google alone.
+    mfa_required: bool = True
 
     @model_validator(mode="after")
     def _supabase_mode_needs_a_project_url(self):
         if self.auth_mode == "supabase" and not self.supabase_url.strip():
             raise ValueError("AUTH_MODE=supabase requiere SUPABASE_URL")
         return self
+
+    @field_validator("mfa_required", mode="before")
+    @classmethod
+    def _only_true_or_false(cls, value):
+        # Same values the front accepts for NEXT_PUBLIC_MFA_REQUIRED, so both sides never disagree.
+        if isinstance(value, str):
+            text = value.strip()
+            if text not in ("true", "false"):
+                raise ValueError('MFA_REQUIRED debe ser "true" o "false"')
+            return text == "true"
+        return value
 
     @field_validator("cors_origins", "dev_qualifications", mode="before")
     @classmethod
